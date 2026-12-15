@@ -1544,13 +1544,17 @@ int spif_switch_to_master_handle(const struct device *dev, bool force)
     int ret = 0;
 
     const struct device *spif_out_check_dev = NULL;
+    bool pair_found = false;
     for (int i = 0; i < ARRAY_SIZE(spif_spi_check_dev_name_arr); i++) {
         if (0 == strcmp(dev->name, spif_spi_check_dev_name_arr[i].dev)) {
+            pair_found = true;
             spif_out_check_dev = device_get_binding(spif_spi_check_dev_name_arr[i].check_dev);
             break;
         }
     }
-    if (spif_out_check_dev) {
+    if (!pair_found) {
+        __ASSERT_NO_MSG(0);
+    } else if (spif_out_check_dev != NULL) {
         if (spif_pinctrl_master_mode_check(spif_out_check_dev)) {
             if (force) {
                 DEV_INF(dev, "another spi filter out pin is master function, force switch to master mode");
@@ -1561,8 +1565,6 @@ int spif_switch_to_master_handle(const struct device *dev, bool force)
                 goto err;
             }
         }
-    } else {
-        __ASSERT_NO_MSG(0);
     }
 
     pinctrl_apply_state(dev_config->pcfg, PINCTRL_STATE_MASTER);
