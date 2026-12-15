@@ -14,6 +14,7 @@
 #endif
 
 #include <zephyr/drivers/spi.h>
+#include <zephyr/version.h>
 #include <zephyr/drivers/spi_nor.h>
 #include <zephyr/kernel.h>
 #include <stdlib.h>
@@ -35,6 +36,15 @@ extern int spi_nor_config_4byte_mode(const struct device *dev, bool en4b);
 #include "/home/htliu/zephyr_work/modules/lib/pfr_tpm/drivers/pfr/spi/spi_filter.h"
 #else
 #define SPIF_LOG_RAM_MAX_SIZE_U32     1024
+#endif
+
+/* Zephyr 4.5+ requires cs_is_gpio to be set explicitly for GPIO CS */
+#if ZEPHYR_VERSION_CODE >= ZEPHYR_VERSION(4, 5, 0)
+#define SPIF_MANUAL_CS_INIT(dev) \
+	{ .gpio = *(spif_spi_cs(dev)), .cs_is_gpio = true }
+#else
+#define SPIF_MANUAL_CS_INIT(dev) \
+	{ .gpio = *(spif_spi_cs(dev)) }
 #endif
 
 #define FLASH_OFFSET MB(0)
@@ -165,7 +175,7 @@ void spi_monitor_jedec_id(const struct device *const spifiltermaster,const struc
 	const struct spi_config spi_cfg = {
 		.operation = SPI_OP_MODE_MASTER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB,
 		.frequency = freq,
-		.cs = { .gpio = *(spif_spi_cs(spifiltermaster)), },
+		.cs = SPIF_MANUAL_CS_INIT(spifiltermaster),
 	};
 	// LOG_INF("send_freq=%u",freq);
 	int ret=0;
@@ -216,7 +226,7 @@ void spi_monitor_send_cmd(const struct device *const spifiltermaster,const struc
 	const struct spi_config spi_cfg = {
 		.operation = SPI_OP_MODE_MASTER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB,
 		.frequency = freq,
-		.cs = { .gpio = *(spif_spi_cs(spifiltermaster)), },
+		.cs = SPIF_MANUAL_CS_INIT(spifiltermaster),
 	};
 	// LOG_INF("send_freq=%u",freq);
 	int ret=0;
@@ -267,7 +277,7 @@ void spi_monitor_send_read_addr(const struct device *const spifiltermaster,const
 	const struct spi_config spi_cfg = {
 		.operation = SPI_OP_MODE_MASTER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB,
 		.frequency = freq,
-		.cs = { .gpio = *(spif_spi_cs(spifiltermaster)), },
+		.cs = SPIF_MANUAL_CS_INIT(spifiltermaster),
 	};
 	LOG_INF("send_freq=%u",freq);
 	int ret=0;
@@ -310,7 +320,7 @@ void spi_monitor_send_read_addr_allow(const struct device *const spifiltermaster
 	const struct spi_config spi_cfg = {
 		.operation = SPI_OP_MODE_MASTER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB,
 		.frequency = freq,
-		.cs = { .gpio = *(spif_spi_cs(spifiltermaster)), },
+		.cs = SPIF_MANUAL_CS_INIT(spifiltermaster),
 	};
 	LOG_INF("send_freq=%u",freq);
 	int ret=0;
@@ -446,7 +456,7 @@ int main(void)
 	 * filter + no_passthrough 是非法组合，接口返回 -EINVAL。
 	 */
 	const spif_mode_t test_mode = spif_monitor;
-	const spif_pinctrl_state_t test_state = spif_single_passthrough;
+	const spif_pinctrl_state_t test_state = spif_multi_passthrough;
 
 	ret = spif_switch_to_mode(spifilter, test_mode, test_state);
 	__ASSERT_NO_MSG(ret == 0);
